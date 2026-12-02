@@ -4,7 +4,7 @@
 // NOT yet checked against the manual) or "unknown" (exact model not identified).
 
 export type Level = 'mic' | 'line' | 'inst' | 'phones' | 'speaker' | 'usb' | 'digital' | 'midi';
-export type Conf = 'verified' | 'likely' | 'unknown';
+export type Conf = 'verified' | 'ai' | 'likely' | 'unknown';
 
 export type Port = {
   label: string;
@@ -32,6 +32,9 @@ export type Device = {
   owned?: 'haulforge' | 'chat';
   flag?: string;
   hidden?: boolean;
+  needsPhantom?: boolean;
+  custom?: boolean;
+  sources?: { title: string; url: string }[];
 };
 
 const i = (label: string, conn: string, level: Level, bal?: boolean, note?: string): Port => ({ label, dir: 'in', conn, level, bal, note });
@@ -166,7 +169,7 @@ export const DEVICES: Device[] = [
   },
 
   // ───────────── LIKELY (not yet checked against the manual) ─────────────
-  { id: 'nt1', name: 'Rode NT1 condenser microphone', category: 'Microphone', what: 'Large-diaphragm studio condenser mic, bought as a package with the Volt 2.', conf: 'likely', gaps: 'Not checked against the Rode manual yet. Condenser mics need +48 V phantom power. Tell me which NT1 it is (the 5th Generation also has USB).', owned: 'chat', phantom: 'Needs +48 V from whatever it is plugged into.', ports: [o('Mic output', 'XLR', 'mic', true)] },
+  { id: 'nt1', name: 'Rode NT1 condenser microphone', category: 'Microphone', what: 'Large-diaphragm studio condenser mic, bought as a package with the Volt 2.', conf: 'likely', gaps: 'Not checked against the Rode manual yet. Condenser mics need +48 V phantom power. Tell me which NT1 it is (the 5th Generation also has USB).', owned: 'chat', needsPhantom: true, phantom: 'Needs +48 V from whatever it is plugged into.', ports: [o('Mic output', 'XLR', 'mic', true)] },
   { id: 'peaveymic', name: 'Peavey microphone', category: 'Microphone', what: 'Vocal mic from a Guitar Center combo.', conf: 'unknown', gaps: 'Exact model not identified. Read me the model on the mic body. I am assuming a dynamic mic with an XLR output.', owned: 'haulforge', ports: [o('Mic output', 'XLR', 'mic', true)] },
   { id: 'comp16', name: 'PreSonus COMP16', category: 'Compressor (1-channel)', what: 'Single-channel compressor with presets.', conf: 'likely', owned: 'haulforge', ports: [i('Input', '1/4" TRS', 'line', true), o('Output', '1/4" TRS', 'line', true)] },
   { id: 'zmx52', name: 'Alto ZMX52', category: 'Mixer', what: '5-channel compact mixer: one mic channel plus two stereo line channels.', conf: 'likely', owned: 'haulforge', phantom: 'Phantom switch for the mic channel.', ports: [i('CH 1 MIC', 'XLR', 'mic', true), i('CH 1 LINE', '1/4" TRS', 'line', true), i('CH 2/3 and 4/5 (stereo)', '1/4" TS pair', 'line', false), o('MAIN OUT L / R', '1/4" TS', 'line', false), o('PHONES', '1/4" TRS stereo', 'phones')] },
@@ -196,5 +199,9 @@ export const DEVICES: Device[] = [
   { id: 'headphones', name: 'Headphones', category: 'Device', what: '', conf: 'verified', hidden: true, ports: [i('Plug', '1/4" or 1/8" stereo', 'phones')] },
 ];
 
-export const byId = (id: string) => DEVICES.find((d) => d.id === id)!;
+// Gear the user added with Add Gear (kept in the browser for now).
+let EXTRA: Device[] = [];
+export const setCustom = (list: Device[]) => { EXTRA = list; };
+export const allDevices = () => [...DEVICES, ...EXTRA];
+export const byId = (id: string) => allDevices().find((d) => d.id === id)!;
 export const port = (id: string, label: string) => byId(id).ports.find((p) => p.label === label)!;

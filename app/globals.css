@@ -77,3 +77,20 @@ tr:last-child td { border-bottom: 0; }
 
 @media (min-width: 720px) { .grid { grid-template-columns: 1fr 1fr; } .card.open { grid-column: 1 / -1; } }
 @media (max-width: 520px) { .charlie-img { height: 170px; } .bubble { max-width: 210px; margin-bottom: 60px; font-size: .88rem; } }
+
+/* Add Gear + Build Chain */
+.ai { color: var(--blue); border-color: var(--blue); }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+.panel h3 { margin-top: 0; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.row .search { flex: 1 1 220px; }
+.btn { background: var(--navy); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; min-height: 40px; }
+.btn.primary { background: var(--orange); border-color: var(--orange); color: #1a0d00; font-weight: 700; }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.small { min-height: 32px; padding: 3px 10px; font-size: .82rem; }
+select.search { appearance: auto; }
+.chain { list-style: none; margin: 10px 0; padding: 0; }
+.chain li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; margin-bottom: 6px; background: var(--navy); border: 1px solid var(--line); border-radius: 10px; }
+.chain li .grow { flex: 1; min-width: 0; }
+.chain .num { width: 24px; height: 24px; flex: none; border-radius: 50%; background: var(--blue); color: #06202c; display: grid; place-items: center; font-size: .8rem; font-weight: 800; }
+.explain { white-space: pre-wrap; }

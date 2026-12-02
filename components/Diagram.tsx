@@ -54,7 +54,7 @@ export default function Diagram({ rig, active }: { rig: Rig; active: number }) {
         })}
         {ids.map((id) => {
           const d = byId(id), p = pos[id];
-          const stroke = d.hidden ? '#64748b' : d.conf === 'verified' ? '#22c55e' : d.conf === 'likely' ? '#eab308' : '#E63946';
+          const stroke = d.hidden ? '#64748b' : d.conf === 'verified' ? '#22c55e' : d.conf === 'ai' ? '#00AEEF' : d.conf === 'likely' ? '#eab308' : '#E63946';
           const lines = wrap(d.name);
           return (
             <g key={id}>

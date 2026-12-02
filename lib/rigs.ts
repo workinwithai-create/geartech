@@ -1,4 +1,4 @@
-import { byId, port, Level } from './gear';
+import { byId, port, Level, Port } from './gear';
 
 export type Link = {
   from: [string, string];
@@ -48,6 +48,7 @@ export function checkLink(l: Link): Check[] {
   }
   for (const d of [a, b]) {
     if (d.hidden) continue;
+    if (d.conf === 'ai') checks.push({ level: 'info', text: `${d.name}: jacks were read from the manual by AI. Check the source link before you trust them.` });
     if (d.conf === 'likely') checks.push({ level: 'info', text: `${d.name}: jacks not checked against the manual yet.` });
     if (d.conf === 'unknown') checks.push({ level: 'warn', text: `${d.name}: exact model not identified, so this is my best guess.` });
   }
@@ -60,6 +61,75 @@ export function rigStatus(r: Rig) {
   const verified = devs.every((d) => d.conf === 'verified');
   const warn = all.some((c) => c.level === 'warn');
   return { devs, verified, warn };
+}
+
+// ───── Build Chain: work out how two devices connect, using rules only ─────
+const is14 = (c: string) => c.includes('1/4');
+const isXLR = (c: string) => c.startsWith('XLR') || c.startsWith('combo');
+
+function cableFor(out: Port, inp: Port, as: Level): string {
+  if (out.level === 'usb' || inp.level === 'usb') return 'USB cable';
+  if (out.level === 'phones') return 'Headphone cable or adapter';
+  if (out.level === 'speaker') return 'Speaker cable';
+  const combo = inp.conn.startsWith('combo');
+  const inXLR = combo ? as === 'mic' : inp.conn.startsWith('XLR');
+  const outXLR = out.conn.startsWith('XLR');
+  if (outXLR && inXLR) return out.level === 'mic' ? 'XLR mic cable' : 'XLR cable';
+  if (outXLR && !inXLR) return 'XLR female to 1/4" TRS cable';
+  if (!outXLR && inXLR) return '1/4" TRS to XLR male cable';
+  if (out.conn.includes('TS') || inp.conn.includes('TS') || as === 'inst') return '1/4" instrument cable';
+  if (is14(out.conn)) return '1/4" TRS cable';
+  return `${out.conn} to ${inp.conn} cable`;
+}
+
+// Pick the best output-to-input pair between two devices.
+export function autoLink(aId: string, bId: string): Link | null {
+  const a = byId(aId), b = byId(bId);
+  const outs = a.ports.filter((p) => p.dir === 'out' && p.level !== 'midi' && p.level !== 'digital');
+  const ins = b.ports.filter((p) => p.dir === 'in' && p.level !== 'midi' && p.level !== 'digital' && !p.label.toLowerCase().includes('sidechain') && !p.label.toLowerCase().includes('power'));
+  let best: { score: number; o: Port; i: Port; as: Level } | null = null;
+  for (const o of outs) {
+    if (o.label.toLowerCase().includes('sidechain') || o.label.toLowerCase().includes('insert')) continue;
+    for (const i of ins) {
+      if (i.label.toLowerCase().includes('insert')) continue;
+      const options: Level[] = i.conn.startsWith('combo') ? ['mic', 'line', 'inst'] : [i.level];
+      for (const as of options) {
+        let score = o.level === as ? 10 : 1;
+        if (o.bal && i.bal) score += 2;
+        if (o.label.toUpperCase().includes('MAIN') || o.label.toUpperCase().includes('MONITOR')) score += 1;
+        if (!best || score > best.score) best = { score, o, i, as };
+      }
+    }
+  }
+  if (!best) return null;
+  const cable = cableFor(best.o, best.i, best.as);
+  const how = best.i.conn.startsWith('combo') ? (best.as === 'mic' ? ' Use the XLR pins of the combo jack.' : ' Use the round 1/4" hole of the combo jack.') : '';
+  return {
+    from: [aId, best.o.label], to: [bId, best.i.label], as: best.as, cable,
+    say: `Connect ${best.o.label} on the ${a.name} to ${best.i.label} on the ${b.name} with a ${cable}.${how}`,
+  };
+}
+
+// Things that only show up when you look at the whole chain.
+export function chainNotes(ids: string[]): Check[] {
+  const notes: Check[] = [];
+  const devs = ids.map(byId);
+  devs.forEach((d, n) => {
+    if (d.needsPhantom) {
+      const next = devs[n + 1];
+      if (!next) return;
+      if (next.phantom && !next.needsPhantom) notes.push({ level: 'info', text: `${d.name} needs +48 V. Plug it in first, then switch phantom power on at the ${next.name}.` });
+      else notes.push({ level: 'warn', text: `${d.name} needs +48 V phantom power, and I have no record of the ${next.name} supplying it.` });
+    }
+  });
+  const dyn = devs.filter((d) => /compressor|vocal processor/i.test(d.category));
+  if (dyn.length > 1) notes.push({ level: 'info', text: `${dyn.length} devices in this chain compress the signal (${dyn.map((d) => d.name).join(', ')}). Use light settings on each, or bypass one, or the vocal will sound squashed and noisy.` });
+  const last = devs[devs.length - 1];
+  if (last && !last.hidden && last.ports.some((p) => p.dir === 'out') && !/monitor|speaker|pa|amp/i.test(last.category))
+    notes.push({ level: 'info', text: `The chain ends at the ${last.name}. Add what it feeds (phone, computer, speakers or headphones) to finish it.` });
+  if (!devs.some((d) => d.hidden || /interface|recorder|monitor|speaker|pa|amp/i.test(d.category)) && devs.length > 1)
+    notes.push({ level: 'info', text: 'Nothing in this chain records or plays the sound yet.' });
+  return notes;
 }
 
 export const RIGS: Rig[] = [
